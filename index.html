@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Photo Sizer — resize photos to a target KB in your browser</title>
+<meta name="description" content="Resize and compress a photo to a target KB and maximum dimensions, entirely in your browser. No upload, no account.">
+<style>
+:root{color-scheme:light;--ink:#17202a;--muted:#5b6b7a;--line:#d8e0e7;--brand:#0969da;--brand2:#0a7d55;--bg:#f4f7f9;--card:#fff;--bad:#b42318;--good:#067647}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+header{background:linear-gradient(135deg,#0b2a4a,#0969da);color:#fff;padding:2.4rem 1rem}header .wrap,main,footer .wrap{max-width:1060px;margin:auto}
+h1{margin:0 0 .4rem;font-size:clamp(1.8rem,4vw,2.7rem)}header p{margin:.2rem 0;max-width:46rem}.pill{display:inline-block;background:#ffffff2b;border:1px solid #ffffff55;border-radius:999px;padding:.15rem .7rem;font-size:.9rem;margin-top:.7rem}
+main{padding:1.2rem 1rem 2rem}.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.1rem;box-shadow:0 2px 10px #17202a0d}h2{margin:.1rem 0 .8rem;font-size:1.2rem}
+.drop{border:2px dashed #9db8cc;border-radius:14px;padding:1.4rem 1rem;text-align:center;background:#f7fbff;cursor:pointer}.drop.drag{border-color:var(--brand);background:#eaf3ff}.drop strong{font-size:1.05rem}
+button,.download{font:inherit;border:0;border-radius:10px;padding:.65rem 1rem;cursor:pointer;font-weight:650}button.primary{background:var(--brand);color:#fff;width:100%;margin-top:1rem}button.primary:disabled{opacity:.55;cursor:wait}
+button.ghost{background:#eef4f9;color:var(--ink);margin-top:.7rem}.download{display:inline-block;background:var(--brand2);color:#fff;text-decoration:none;margin-top:.8rem}.download[hidden]{display:none}
+label{display:block;font-weight:650;margin:.85rem 0 .3rem}input,select{width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:10px;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}.presets{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.5rem}.presets button{background:#eef4f9;padding:.4rem .7rem}.presets button[aria-pressed="true"]{background:var(--brand);color:#fff}
+img.preview{max-width:100%;max-height:320px;display:block;margin:.8rem auto;border-radius:12px;border:1px solid var(--line);background:repeating-conic-gradient(#eef2f5 0 25%,#fff 0 50%) 0 0/20px 20px}
+.meta{color:var(--muted);font-size:.95rem;overflow-wrap:anywhere}.badge{display:inline-block;border-radius:999px;padding:.15rem .65rem;font-weight:700;font-size:.9rem}.badge.good{background:#dcfae6;color:var(--good)}.badge.bad{background:#fee4e2;color:var(--bad)}
+#status{margin-top:.9rem;min-height:1.5em}.note{font-size:.92rem;color:var(--muted)}a{color:var(--brand)}footer{padding:0 1rem 2rem;color:var(--muted);font-size:.93rem}
+:focus-visible{outline:3px solid #84c5ff;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Portal Photo Sizer</h1>
+<p>Application portals often reject a photo for being a few kilobytes too large. Set the portal’s limit, and this tool resizes and compresses your photo to fit — <strong>entirely in your browser</strong>.</p>
+<span class="pill">No upload · No account · No tracking by this page</span>
+</div></header>
+<main>
+<div class="grid">
+<section class="card" aria-labelledby="step1">
+<h2 id="step1">1. Choose a photo</h2>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose an image file">
+<strong>Drop an image here, or click to choose</strong><br>
+<span class="meta">JPG, PNG, WebP and other browser-supported images. Your image is never uploaded.</span>
+</div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<button class="ghost" id="sampleBtn" type="button">No photo handy? Generate a sample image</button>
+<img class="preview" id="originalImg" alt="Preview of your original image" hidden>
+<p class="meta" id="originalInfo">No image chosen yet.</p>
+</section>
+<section class="card" aria-labelledby="step2">
+<h2 id="step2">2. Set the portal’s limits</h2>
+<label for="targetKB">Maximum file size (KB)</label>
+<input type="number" id="targetKB" min="5" max="10240" step="1" value="50">
+<div class="presets" aria-label="Common size limits">
+<button type="button" data-kb="20">20 KB</button><button type="button" data-kb="50" aria-pressed="true">50 KB</button><button type="button" data-kb="100">100 KB</button><button type="button" data-kb="200">200 KB</button><button type="button" data-kb="500">500 KB</button><button type="button" data-kb="1024">1 MB</button>
+</div>
+<p class="note">Presets are generic examples only — always check the exact limit on your portal. To stay safely under, 1 KB is treated here as 1,000 bytes.</p>
+<div class="row">
+<div><label for="maxW">Max width (px, optional)</label><input type="number" id="maxW" min="20" max="8000" placeholder="e.g. 413"></div>
+<div><label for="maxH">Max height (px, optional)</label><input type="number" id="maxH" min="20" max="8000" placeholder="e.g. 531"></div>
+</div>
+<div class="row">
+<div><label for="format">Output format</label><select id="format"><option value="image/jpeg" selected>JPEG (best for photos)</option><option value="image/webp">WebP</option><option value="image/png">PNG (may miss small targets)</option></select></div>
+<div><label for="bg">Background for transparency</label><input type="color" id="bg" value="#ffffff"></div>
+</div>
+<button class="primary" id="compressBtn" type="button">Resize &amp; compress to fit</button>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+</div>
+<section class="card" style="margin-top:1rem" aria-labelledby="step3">
+<h2 id="step3">3. Check and download</h2>
+<p class="meta" id="resultInfo">Your result will appear here, with its exact size and dimensions so you can verify it before uploading anywhere.</p>
+<img class="preview" id="resultImg" alt="Preview of the resized image" hidden>
+<p><span class="badge" id="badge" hidden></span></p>
+<a class="download" id="download" href="#" download hidden>Download resized image</a>
+</section>
+<section class="card" style="margin-top:1rem">
+<h2>Why this exists</h2>
+<p>People keep asking for exactly this in open-source issue trackers: compressing to a <em>target</em> file size rather than guessing a quality slider, fitting strict portal KB and dimension limits, and doing it without uploading identity documents to a random website. See, for example, <a href="https://github.com/mishraak247/kaamdabba/issues/4">kaamdabba issue #4</a>, <a href="https://github.com/minimo-pro/minimo_photo/issues/31">minimo_photo issue #31</a> and <a href="https://github.com/rupantar/rupantar/issues/6">rupantar issue #6</a>. This project is an original implementation built in response to that shared problem; no code was copied from those projects.</p>
+<h2>Honest limits</h2>
+<ul>
+<li>Very small targets (for example 20 KB for a detailed photo) may need smaller dimensions, so quality will fall. The result badge tells you plainly if the target could not be reached.</li>
+<li>Re-encoding usually removes camera metadata such as EXIF, which is good for privacy, but check the result before submitting it.</li>
+<li>The compression library is loaded from the jsDelivr CDN when the page opens; your image data itself is processed locally and is not sent anywhere by this tool.</li>
+</ul>
+</section>
+</main>
+<footer><div class="wrap">
+<p>Built with the open-source <a href="https://github.com/Donaldcwl/browser-image-compression">browser-image-compression</a> library by Donaldcwl, used under its MIT licence, plus an original local canvas verification and fallback loop in this repository. This project is MIT-licensed; see the repository for the licence and credits.</p>
+</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let sourceFile=null,sourceURL=null,resultURL=null;
+const fmtKB=bytes=>(bytes/1000).toFixed(bytes<10000?1:0)+" KB ("+bytes.toLocaleString("en-GB")+" bytes)";
+function imageDims(blob){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{resolve({width:img.naturalWidth,height:img.naturalHeight});URL.revokeObjectURL(url)};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("That file could not be read as an image."))};img.src=url})}
+async function loadFile(file){
+ if(!file)return;
+ if(!file.type.startsWith("image/")){$("status").textContent="Please choose an image file.";return}
+ sourceFile=file;
+ if(sourceURL)URL.revokeObjectURL(sourceURL);
+ sourceURL=URL.createObjectURL(file);
+ const img=$("originalImg");img.src=sourceURL;img.hidden=false;
+ try{const d=await imageDims(file);$("originalInfo").textContent=file.name+" — "+d.width+" × "+d.height+" px — "+fmtKB(file.size);$("status").textContent="Image ready. Set the limits, then resize and compress."}
+ catch(e){$("originalInfo").textContent=file.name+" — "+fmtKB(file.size);$("status").textContent=e.message}
+}
+$("drop").addEventListener("click",()=>$("fileInput").click());
+$("drop").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("fileInput").click()}});
+$("fileInput").addEventListener("change",e=>loadFile(e.target.files[0]));
+["dragenter","dragover"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.add("drag")}));
+["dragleave","drop"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.remove("drag")}));
+$("drop").addEventListener("drop",e=>loadFile(e.dataTransfer.files[0]));
+document.querySelectorAll("[data-kb]").forEach(btn=>btn.addEventListener("click",()=>{$("targetKB").value=btn.dataset.kb;document.querySelectorAll("[data-kb]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)))}));
+$("targetKB").addEventListener("input",()=>document.querySelectorAll("[data-kb]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kb===$("targetKB").value))));
+$("sampleBtn").addEventListener("click",()=>{
+ const c=document.createElement("canvas");c.width=1600;c.height=1200;const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,1600,1200);g.addColorStop(0,"#87b5d9");g.addColorStop(.55,"#dcebf5");g.addColorStop(1,"#7fae7a");x.fillStyle=g;x.fillRect(0,0,1600,1200);
+ x.fillStyle="#f4d35e";x.beginPath();x.arc(1280,220,110,0,7);x.fill();
+ for(let i=0;i<260;i++){x.fillStyle="hsl("+Math.floor(Math.random()*360)+" 45% "+(30+Math.random()*45)+"%)";x.beginPath();x.arc(Math.random()*1600,Math.random()*1200,8+Math.random()*70,0,7);x.fill()}
+ for(let i=0;i<9000;i++){x.fillStyle="rgba("+Math.floor(Math.random()*255)+","+Math.floor(Math.random()*255)+","+Math.floor(Math.random()*255)+",.35)";x.fillRect(Math.random()*1600,Math.random()*1200,3,3)}
+ x.fillStyle="#17202a";x.font="bold 64px system-ui";x.fillText("Sample photo",70,110);
+ c.toBlob(blob=>loadFile(new File([blob],"sample-photo.jpg",{type:"image/jpeg"})),"image/jpeg",.94);
+});
+function encode(canvas,mime,quality){return new Promise(resolve=>canvas.toBlob(resolve,mime,quality))}
+async function canvasFallback(file,targetBytes,mime,maxW,maxH,bg){
+ const url=URL.createObjectURL(file);const img=new Image();
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
+ let scale=Math.min(1,maxW?maxW/img.naturalWidth:1,maxH?maxH/img.naturalHeight:1);
+ let w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+ let smallest=null;
+ for(let attempt=0;attempt<16&&w>=32&&h>=32;attempt++){
+  const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");
+  if(mime==="image/jpeg"){x.fillStyle=bg;x.fillRect(0,0,w,h)}
+  x.drawImage(img,0,0,w,h);
+  if(mime==="image/png"){
+   const blob=await encode(c,mime);
+   if(blob&&(!smallest||blob.size<smallest.size))smallest=blob;
+   if(blob&&blob.size<=targetBytes){URL.revokeObjectURL(url);return{blob,method:"local canvas re-encode"}}
+  }else{
+   let lo=.04,hi=.96,best=null;
+   for(let i=0;i<12;i++){
+    const q=(lo+hi)/2;const blob=await encode(c,mime,q);
+    if(!blob)break;
+    if(!smallest||blob.size<smallest.size)smallest=blob;
+    if(blob.size<=targetBytes){best=blob;lo=q}else{hi=q}
+   }
+   if(best){URL.revokeObjectURL(url);return{blob:best,method:"local canvas quality search"}}
+  }
+  w=Math.round(w*.82);h=Math.round(h*.82);
+ }
+ URL.revokeObjectURL(url);
+ return{blob:smallest,method:"local canvas fallback (smallest result found)"};
+}
+async function fitsBox(blob,maxW,maxH){const d=await imageDims(blob);return{...d,ok:(!maxW||d.width<=maxW)&&(!maxH||d.height<=maxH)}}
+$("compressBtn").addEventListener("click",async()=>{
+ const status=$("status");
+ if(!sourceFile){status.textContent="Choose an image first — or generate the sample image.";return}
+ const targetKB=Number($("targetKB").value),maxW=Number($("maxW").value)||0,maxH=Number($("maxH").value)||0,mime=$("format").value;
+ if(!(targetKB>=5&&targetKB<=10240)){status.textContent="Enter a target between 5 KB and 10,240 KB.";return}
+ const targetBytes=Math.floor(targetKB*1000);
+ const btn=$("compressBtn");btn.disabled=true;status.textContent="Working locally in your browser…";
+ try{
+  let chosen=null;
+  if(typeof window.imageCompression==="function"){
+   try{
+    const opts={maxSizeMB:targetBytes/(1024*1024),useWebWorker:false,fileType:mime,initialQuality:.85,maxIteration:30,preserveExif:false,onProgress:p=>{status.textContent="Compressing locally… "+Math.round(p)+"%"}};
+    const maxSide=Math.max(maxW,maxH);if(maxSide)opts.maxWidthOrHeight=maxSide;
+    const blob=await window.imageCompression(sourceFile,opts);
+    const d=await fitsBox(blob,maxW,maxH);
+    chosen={blob,method:"browser-image-compression (MIT) with local verification"};
+    if(blob.size>targetBytes||!d.ok)status.textContent="First pass did not fully fit, so a local verification loop is refining it…";
+    else chosen.verified=true;
+   }catch(e){status.textContent="The library pass was unavailable, so the local canvas fallback is being used…"}
+  }
+  if(!chosen||!chosen.verified){
+   const fb=await canvasFallback(sourceFile,targetBytes,mime,maxW,maxH,$("bg").value);
+   if(fb.blob&&(!chosen||fb.blob.size<=targetBytes||fb.blob.size<chosen.blob.size))chosen=fb;
+  }
+  if(!chosen||!chosen.blob)throw new Error("Compression failed in this browser. Try JPEG format or a larger target.");
+  const blob=chosen.blob;const d=await imageDims(blob);
+  if(resultURL)URL.revokeObjectURL(resultURL);
+  resultURL=URL.createObjectURL(blob);
+  const rimg=$("resultImg");rimg.src=resultURL;rimg.hidden=false;
+  const ext=blob.type==="image/png"?"png":blob.type==="image/webp"?"webp":"jpg";
+  const base=(sourceFile.name.replace(/\.[^.]+$/,"")||"photo").replace(/[^a-z0-9-_]+/gi,"-");
+  const dl=$("download");dl.href=resultURL;dl.download=base+"-portal-ready."+ext;dl.hidden=false;
+  const under=blob.size<=targetBytes;
+  const badge=$("badge");badge.hidden=false;badge.className="badge "+(under?"good":"bad");
+  badge.textContent=under?"✓ Under your "+targetKB+" KB target":"✗ Still over your "+targetKB+" KB target — try a larger target, JPEG, or smaller dimensions";
+  const saved=sourceFile.size?Math.max(0,Math.round((1-blob.size/sourceFile.size)*100)):0;
+  $("resultInfo").textContent="Result: "+d.width+" × "+d.height+" px — "+fmtKB(blob.size)+" — "+saved+"% smaller than the original — via "+chosen.method+"."+(blob.type!==mime?" Note: this browser returned "+blob.type+" instead of the requested format.":"");
+  status.textContent=under?"Done. Check the preview, then download.":"Done, but the target could not be reached at a usable size. The smallest result is shown.";
+ }catch(e){status.textContent=e.message||"Something went wrong while compressing."}
+ finally{btn.disabled=false}
+});
+</script>
+</body>
+</html>
